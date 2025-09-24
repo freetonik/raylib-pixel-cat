@@ -1,0 +1,111 @@
+#include "raylib.h"
+
+#include "resource_dir.h"	// utility header for SearchAndSetResourceDir
+
+typedef struct {
+    Rectangle rect;
+    bool active;
+} Enemy;
+
+int main ()
+{
+	// Tell the window to use vsync and work on high DPI displays
+	SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
+	SetTargetFPS(60);
+
+	// Create the window and OpenGL context
+	InitWindow(1280, 800, "Hello Raylib");
+	InitAudioDevice();
+
+	// Utility function from resource_dir.h to find the resources folder and set it as the current working directory so we can load from it
+	SearchAndSetResourceDir("resources");
+	Sound wav = LoadSound("bubble_sound.wav");
+
+	Rectangle player = { 600, 720, 100, 20 };
+	int playerSpeed = 0;
+	Vector2 ball = {600,100};
+	int ballRadius = 20;
+
+	int ballSpeedX = 0;
+	int ballSpeedY = 20;
+
+	bool collisionPlayer = false;
+	bool collisionEnemy = false;
+	int collidedEnemy;
+
+	Enemy enemies[20];
+
+	int numOfEnemies = 11;
+	int offset = 100;
+	for (int i=0; i<numOfEnemies; i++) {
+		enemies[i].rect = (Rectangle){ offset + i*100, 100, 50, 10 };
+		enemies[i].active = true;
+	}
+
+	// game loop
+	while (!WindowShouldClose())
+	{
+		// drawing
+		BeginDrawing();
+
+		// Setup the back buffer for drawing (clear color and depth buffers)
+		ClearBackground(BLACK);
+
+		for (int i=0; i<numOfEnemies; i++) {
+			if (enemies[i].active) {
+				DrawRectangleRec(enemies[i].rect, WHITE);
+				collisionEnemy = CheckCollisionCircleRec(ball, ballRadius, enemies[i].rect);
+				if (collisionEnemy) {
+					collidedEnemy = i;
+					enemies[i].active = false;
+					ballSpeedX = -(ballSpeedX + playerSpeed);
+					ballSpeedY = -(ballSpeedY + playerSpeed);
+					PlaySound(wav);
+				}
+			}
+		}
+
+		if ( IsKeyDown (KEY_RIGHT)) {
+			 player.x += (10 + playerSpeed);
+			 playerSpeed += 1;
+		}
+		if (IsKeyReleased(KEY_RIGHT)) {
+			playerSpeed = 0;
+		}
+		if ( IsKeyDown (KEY_LEFT)) {
+			 player.x -= (10 - playerSpeed);
+			 playerSpeed -= 1;
+		}
+		if (IsKeyReleased(KEY_LEFT)) {
+			playerSpeed = 0;
+		}
+
+		if ((player.x + player.width) >= GetScreenWidth()) player.x = GetScreenWidth() - player.width;
+        else if (player.x <= 0) player.x = 0;
+
+
+		DrawRectangleRec(player, RED);
+
+		if (ball.x >= GetScreenWidth()) ballSpeedX = -ballSpeedX;
+		if (ball.x <= 0) ballSpeedX = -ballSpeedX;
+		if (ball.y >= GetScreenHeight()) ballSpeedY = -ballSpeedY;
+		if (ball.y <= 0) ballSpeedY = -ballSpeedY;
+		ball.y+=ballSpeedY;
+		ball.x+=ballSpeedX;
+		DrawCircleV(ball, ballRadius, BLUE);
+
+		collisionPlayer = CheckCollisionCircleRec(ball, ballRadius, player);
+		if (collisionPlayer) {
+			ballSpeedX = -(ballSpeedX + playerSpeed);
+			ballSpeedY = -(ballSpeedY + playerSpeed);
+			PlaySound(wav);
+		}
+
+		// end the frame and get ready for the next one  (display frame, poll input, etc...)
+		EndDrawing();
+	}
+
+	// destroy the window and cleanup the OpenGL context
+	CloseWindow();
+	return 0;
+}
